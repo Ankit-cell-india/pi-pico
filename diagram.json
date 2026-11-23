@@ -1,16 +1,42 @@
 {
   "version": 1,
-  "author": "Uri Shaked",
+  "author": "Anonymous maker",
   "editor": "wokwi",
   "parts": [
     {
       "type": "wokwi-pi-pico",
       "id": "pico",
-      "top": -3.15,
+      "top": 342.45,
       "left": 3.6,
-      "attrs": {}
-    }
+      "attrs": { "env": "micropython-20260406-v1.28.0" }
+    },
+    {
+      "type": "wokwi-lcd2004",
+      "id": "lcd1",
+      "top": 92.8,
+      "left": -253.6,
+      "attrs": { "pins": "i2c" }
+    },
+    { "type": "wokwi-ds1307", "id": "rtc1", "top": 618.6, "left": -182.3, "attrs": {} },
+    { "type": "wokwi-membrane-keypad", "id": "keypad1", "top": 94, "left": 264.8, "attrs": {} }
   ],
-  "connections": [],
+  "connections": [
+    [ "pico:GND.5", "lcd1:GND", "black", [ "h0" ] ],
+    [ "pico:VBUS", "lcd1:VCC", "green", [ "h0" ] ],
+    [ "lcd1:SDA", "pico:GP0", "green", [ "h0" ] ],
+    [ "lcd1:SCL", "pico:GP1", "green", [ "h0" ] ],
+    [ "rtc1:GND", "pico:GND.4", "black", [ "h-163.2", "v144" ] ],
+    [ "rtc1:5V", "pico:VBUS", "red", [ "h0" ] ],
+    [ "rtc1:SDA", "pico:GP0", "green", [ "h-240", "v-173.1", "h-28.8" ] ],
+    [ "rtc1:SCL", "pico:GP1", "green", [ "h-268.8", "v-29" ] ],
+    [ "keypad1:R1", "pico:GP2", "green", [ "v-48", "h-489.6", "v-28.8", "h-240", "v-48" ] ],
+    [ "keypad1:R2", "pico:GP3", "green", [ "v19.2", "h-547.6", "v-76.8", "h9.6", "v-86.4" ] ],
+    [ "keypad1:R3", "pico:GP4", "green", [ "v0", "h-297.9" ] ],
+    [ "keypad1:R4", "pico:GP5", "green", [ "v0" ] ],
+    [ "keypad1:C1", "pico:GP6", "green", [ "v76.8", "h-662.5", "v-76.8" ] ],
+    [ "keypad1:C3", "pico:GP8", "green", [ "v19.2", "h-576.15", "v-38.4" ] ],
+    [ "keypad1:C4", "pico:GP9", "green", [ "v28.8", "h-729.9", "v-96" ] ]
+  ],
+  "serialMonitor": { "display": "always", "newline": "lf" },
   "dependencies": {}
 }
