@@ -2,8 +2,10 @@ import json
 import os
 
 DB_FILE = "khata_v2.json"
+TMP_FILE = "khata_tmp.json"
 MAX_HISTORY = 15
 MAX_TXNS_PER_PARTY = 30
+OVERDUE_SECS = 35 * 86400  # 35-day credit cycle
 
 
 class KhataLedger:
@@ -42,8 +44,13 @@ class KhataLedger:
             self.save()
 
     def save(self):
-        with open(self.db_file, "w") as f:
-            json.dump(self.data, f)
+        try:
+            with open(TMP_FILE, "w") as f:
+                json.dump(self.data, f)
+            os.rename(TMP_FILE, self.db_file)
+        except Exception:
+            with open(self.db_file, "w") as f:
+                json.dump(self.data, f)
 
     def _push_undo(self):
         snap = self._clone({
@@ -56,7 +63,7 @@ class KhataLedger:
             self.undo_stack.pop(0)
         self.redo_stack.clear()
 
-    # --- 4-DIGIT PIN SECURITY (VIEW & PAYMENTS) ---
+    # --- 4-DIGIT PIN SECURITY ---
     def verify_pin(self, pin_str):
         if str(pin_str) == str(self.data.get("pin", "0000")):
             self.unlocked = True
@@ -85,23 +92,7 @@ class KhataLedger:
             return "SUPP"
         raise ValueError("Invalid bucket")
 
-    def add_party(self, bucket, name):
-        b = self._normalize_bucket(bucket)
-        key = name.strip().upper()
-        if not key:
-            return False
-        if key not in self.data[b]:
-            self._push_undo()
-            self.data[b][key] = {"bal": 0, "txns": []}
-            self.data["rev"] += 1
-            self.save()
-        return True
-
-    def record_entry(self, bucket, name, entry_type, amount, date_str):
-        """
-        entry_type: '+' (credit added) or '-' (payment / cleared)
-        Payments ('-') require unlocked=True.
-        """
+    def record_entry(self, bucket, name, entry_type, amount, date_str, now_ts=0):
         b = self._normalize_bucket(bucket)
         if entry_type not in ("+", "-"):
             return False, "BAD_TYPE"
@@ -118,19 +109,26 @@ class KhataLedger:
 
         self._push_undo()
         if key not in self.data[b]:
-            self.data[b][key] = {"bal": 0, "txns": []}
+            self.data[b][key] = {"bal": 0, "due_ts": now_ts, "txns": []}
 
         party = self.data[b][key]
+        prev_bal = party["bal"]
+
         if entry_type == "+":
-            party["bal"] = self._clean_num(party["bal"] + amt)
+            party["bal"] = self._clean_num(prev_bal + amt)
+            if prev_bal <= 0 or not party.get("due_ts"):
+                party["due_ts"] = now_ts
         else:
-            party["bal"] = self._clean_num(party["bal"] - amt)
+            party["bal"] = self._clean_num(prev_bal - amt)
+            if party["bal"] <= 0:
+                party["due_ts"] = 0
 
         party["txns"].append({
             "t": entry_type,
             "a": amt,
             "d": date_str,
-            "s": 0  # 0 = pending sync, 1 = synced
+            "ts": now_ts,
+            "s": 0
         })
         if len(party["txns"]) > MAX_TXNS_PER_PARTY:
             party["txns"].pop(0)
@@ -146,18 +144,41 @@ class KhataLedger:
         key = name.strip().upper()
         return self.data[b].get(key), "OK"
 
-    def list_parties(self, bucket):
+    def is_overdue(self, party, now_ts):
+        if party.get("bal", 0) <= 0 or not now_ts:
+            return False
+        due_ts = party.get("due_ts", 0)
+        return due_ts > 0 and (now_ts - due_ts) >= OVERDUE_SECS
+
+    def list_parties(self, bucket, now_ts=0):
+        """
+        Sorts:
+        0 = Overdue unpaid (>35 days) -> largest balance first
+        1 = Active unpaid (<=35 days) -> largest balance first
+        2 = Settled (Rs.0 or negative) -> alphabetical at the bottom
+        """
         if not self.unlocked:
             return [], "PIN_LOCKED"
         b = self._normalize_bucket(bucket)
-        names = sorted(self.data[b].keys())
-        return [(n, self.data[b][n]["bal"]) for n in names], "OK"
+
+        def sort_key(item):
+            name, party = item
+            bal = party.get("bal", 0)
+            if bal <= 0:
+                return (2, 0, name)
+            if self.is_overdue(party, now_ts):
+                return (0, -bal, name)
+            return (1, -bal, name)
+
+        ordered = sorted(self.data[b].items(), key=sort_key)
+        result = [(n, p["bal"], self.is_overdue(p, now_ts)) for n, p in ordered]
+        return result, "OK"
 
     def bucket_total(self, bucket):
         if not self.unlocked:
             return None, "PIN_LOCKED"
         b = self._normalize_bucket(bucket)
-        total = self._clean_num(sum(p["bal"] for p in self.data[b].values()))
+        total = self._clean_num(sum(max(0, p["bal"]) for p in self.data[b].values()))
         return total, "OK"
 
     # --- UNDO / REDO HISTORY STACK ---

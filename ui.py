@@ -115,7 +115,7 @@ class DisplayUI:
             else:
                 return [f"{visible[:-40]:>20}", visible[-40:-20], visible[-20:]]
 
-    def render(self, ui, ledger, active_name, time_str, date_str):
+    def render(self, ui, ledger, active_name, time_str, date_str, now_ts=0):
         mode = ui["mode"]
 
         if mode == "PIN_ENTRY":
@@ -155,7 +155,7 @@ class DisplayUI:
 
         elif mode == "VIEW_LIST":
             cat = ui.get("view_cat", "OUT")
-            parties, _ = ledger.list_parties(cat)
+            parties, _ = ledger.list_parties(cat, now_ts)
             hdr = f"{cat} KHATA ({len(parties)})"[:20]
             if not parties:
                 lines = [hdr, "NO PARTIES YET", "", "PRESS \\ TO GO BACK"]
@@ -164,8 +164,8 @@ class DisplayUI:
                 start = max(0, idx - 2)
                 lines = [hdr]
                 for i in range(start, min(start + 3, len(parties))):
-                    n, bal = parties[i]
-                    cur = ">" if i == idx else " "
+                    n, bal, overdue = parties[i]
+                    cur = ">" if i == idx else ("!" if overdue else " ")
                     lines.append(f"{cur}{n[:10]:<10} Rs.{bal}"[:20])
                 while len(lines) < 4:
                     lines.append("")

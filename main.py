@@ -56,6 +56,9 @@ def get_short_ddmm():
     _, m, d = get_offline_date()
     return f"{d:02d}/{m:02d}"
 
+def get_now_ts():
+    y, m, d = get_offline_date()
+    return int(time.mktime((y, m, d, 12, 0, 0, 0, 0)))
 
 def get_offline_time():
     if has_rtc:
@@ -118,7 +121,7 @@ def get_active_name():
 
 
 def refresh_screen():
-    display.render(ui, ledger, get_active_name(), get_offline_time(), get_day_date_str())
+    display.render(ui, ledger, get_active_name(), get_offline_time(), get_day_date_str(), get_now_ts())
 
 
 def require_pin(next_mode):
@@ -251,7 +254,7 @@ def process_key(key):
         return
 
     if ui["mode"] == "VIEW_LIST":
-        parties, _ = ledger.list_parties(ui.get("view_cat", "OUT"))
+        parties, _ = ledger.list_parties(ui.get("view_cat", "OUT"), get_now_ts())
         if not parties:
             return
         if key == "UP":
@@ -293,12 +296,9 @@ def process_key(key):
             if ui.get("pay_buf"):
                 amt = float(ui["pay_buf"])
                 if amt > 0:
-                    ok, res = ledger.record_entry(
-                        ui.get("view_cat", "OUT"),
-                        ui.get("view_name", ""),
-                        "-",
-                        amt,
-                        get_short_ddmm()
+                    ok, res = ledger.record_entry(key, target_name, "+", amt, 
+                              get_short_ddmm(), 
+                              get_now_ts()
                     )
                     if ok:
                         sync.sync_all()
@@ -375,7 +375,7 @@ def process_key(key):
         if not target_name or amt <= 0:
             ui["status_msg"] = "NEED NAME & AMT"
             return
-        ok, res = ledger.record_entry(key, target_name, "+", amt, get_short_ddmm())
+        ok, res = ledger.record_entry(key, target_name, "+", amt, get_short_ddmm(), get_now_ts())
         if ok:
             sync.sync_all()
             ui["status_msg"] = "SAVED!"
