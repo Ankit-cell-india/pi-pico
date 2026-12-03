@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SETHMAN KHATA — Mobile</title>
+<style>
+  :root {
+    --bg: #0f172a; --card: #1e293b; --border: #334155;
+    --text: #f8fafc; --muted: #94a3b8;
+    --green: #10b981; --red: #ef4444; --blue: #38bdf8; --wa: #25D366;
+  }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 80px; }
+  .top { position: sticky; top: 0; z-index: 10; background: #0b1120; padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .top h1 { margin: 0; font-size: 1.05rem; letter-spacing: 0.4px; }
+  .sub { font-size: 0.75rem; color: var(--muted); }
+  .sync-btn { background: var(--blue); color: #0f172a; border: none; padding: 8px 14px; border-radius: 999px; font-weight: 700; font-size: 0.82rem; cursor: pointer; }
+  .summary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px 16px 6px; }
+  .scard { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+  .scard .lbl { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; }
+  .scard .amt { font-size: 1.35rem; font-weight: 700; margin-top: 4px; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 16px; }
+  .tab { background: var(--card); border: 1px solid var(--border); color: var(--muted); padding: 11px; border-radius: 10px; font-weight: 700; font-size: 0.9rem; text-align: center; cursor: pointer; }
+  .tab.active.cust { border-color: var(--green); color: var(--green); background: rgba(16,185,129,0.1); }
+  .tab.active.supp { border-color: var(--red); color: var(--red); background: rgba(239,68,68,0.1); }
+  .search-box { padding: 0 16px 10px; }
+  .search-box input { width: 100%; background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 11px 14px; border-radius: 10px; font-size: 0.95rem; }
+  .list { padding: 0 16px; display: flex; flex-direction: column; gap: 10px; }
+  .item { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+  .item-head { display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+  .pname { font-weight: 700; font-size: 1rem; }
+  .pbal { font-weight: 700; font-size: 1.05rem; }
+  .badge { font-size: 0.68rem; padding: 2px 7px; border-radius: 999px; margin-left: 6px; background: #064e3b; color: #6ee7b7; }
+  .details { display: none; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+  .details.open { display: block; }
+  .txn { display: flex; justify-content: space-between; font-size: 0.85rem; padding: 4px 0; color: var(--muted); }
+  .wa-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  .wa-btn { border: none; border-radius: 8px; padding: 10px; font-weight: 700; font-size: 0.82rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .wa-text { background: var(--wa); color: #052e16; }
+  .wa-img  { background: #334155; color: var(--text); }
+  .paste-bar { margin: 16px; padding: 12px; background: var(--card); border: 1px dashed var(--border); border-radius: 10px; font-size: 0.8rem; color: var(--muted); }
+  .paste-bar button { margin-top: 8px; background: #334155; color: var(--text); border: none; padding: 7px 12px; border-radius: 6px; font-size: 0.8rem; }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div>
+    <h1>SETHMAN KHATA</h1>
+    <div class="sub" id="status">Offline Cache • Rev #0</div>
+  </div>
+  <button class="sync-btn" onclick="connectBLE()">Sync Device</button>
+</div>
+
+<div class="summary">
+  <div class="scard">
+    <div class="lbl">Customers (Lena)</div>
+    <div class="amt" style="color:var(--green)" id="tot-out">Rs.0</div>
+  </div>
+  <div class="scard">
+    <div class="lbl">Suppliers (Dena)</div>
+    <div class="amt" style="color:var(--red)" id="tot-supp">Rs.0</div>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active cust" id="tab-out" onclick="switchTab('OUT')">CUSTOMERS</div>
+  <div class="tab supp" id="tab-supp" onclick="switchTab('SUPP')">SUPPLIERS</div>
+</div>
+
+<div class="search-box">
+  <input type="text" id="q" placeholder="Search name..." oninput="render()">
+</div>
+
+<div class="list" id="list"></div>
+
+<div class="paste-bar">
+  <div>Testing without Bluetooth? Paste a <code>@@SYNC:...@@</code> packet or JSON backup:</div>
+  <button onclick="manualPaste()">Paste Sync Packet</button>
+</div>
+
+<canvas id="slipCanvas" width="720" height="960" style="display:none;"></canvas>
+
+<script>
+const BLE_SERVICE = 0xFFE0;
+const BLE_CHAR    = 0xFFE1;
+
+let activeTab = "OUT";
+let openParty = null;
+let rxBuffer = "";
+let ledger = JSON.parse(localStorage.getItem("khata_mobile_v2") || '{"rev":0,"OUT":{},"SUPP":{}}');
+
+function saveLedger(data) {
+  ledger = data;
+  localStorage.setItem("khata_mobile_v2", JSON.stringify(ledger));
+  document.getElementById("status").textContent = `Synced • Revision #${ledger.rev || 0}`;
+  render();
+}
+
+function switchTab(tab) {
+  activeTab = tab;
+  openParty = null;
+  document.getElementById("tab-out").classList.toggle("active", tab === "OUT");
+  document.getElementById("tab-supp").classList.toggle("active", tab === "SUPP");
+  render();
+}
+
+function handleIncomingChunk(text) {
+  rxBuffer += text;
+  const s = rxBuffer.indexOf("@@SYNC:");
+  const e = rxBuffer.indexOf("@@", s + 7);
+  if (s !== -1 && e !== -1) {
+    const rawJson = rxBuffer.slice(s + 7, e);
+    rxBuffer = rxBuffer.slice(e + 2);
+    try {
+      const parsed = JSON.parse(rawJson);
+      if (parsed.app === "SETHMAN_KHATA") saveLedger(parsed);
+    } catch (err) {}
+  }
+}
+
+async function connectBLE() {
+  if (!navigator.bluetooth) {
+    alert("Web Bluetooth requires Chrome on Android over HTTPS (GitHub Pages).");
+    return;
+  }
+  try {
+    document.getElementById("status").textContent = "Searching Khata box...";
+    const device = await navigator.bluetooth.requestDevice({
+      filters: [{ services: [BLE_SERVICE] }],
+      optionalServices: [BLE_SERVICE]
+    });
+    const server = await device.gatt.connect();
+    const service = await server.getPrimaryService(BLE_SERVICE);
+    const char = await service.getCharacteristic(BLE_CHAR);
+    await char.startNotifications();
+    char.addEventListener("characteristicvaluechanged", (ev) => {
+      const chunk = new TextDecoder().decode(ev.target.value);
+      handleIncomingChunk(chunk);
+    });
+    document.getElementById("status").textContent = "Connected! Press ~ on Khata to sync";
+  } catch (err) {
+    document.getElementById("status").textContent = "Bluetooth cancelled or unavailable";
+  }
+}
+
+function manualPaste() {
+  const txt = prompt("Paste @@SYNC:{...}@@ or JSON:");
+  if (!txt) return;
+  if (txt.includes("@@SYNC:")) {
+    handleIncomingChunk(txt);
+  } else {
+    try { saveLedger(JSON.parse(txt)); } catch (e) { alert("Invalid JSON packet"); }
+  }
+}
+
+function shareWhatsAppText(name) {
+  const info = (ledger[activeTab] || {})[name];
+  if (!info) return;
+  const label = activeTab === "OUT" ? "Customer Statement (Lena)" : "Supplier Statement (Dena)";
+  const lines = (info.txns || []).slice(-10).map(t =>
+    `• ${t.d || "--/--"} : ${t.t}Rs.${t.a}`
+  ).join("\n");
+
+  const msg =
+`*SETHMAN KHATA — ${label}*
+*Name:* ${name}
+*Total Balance:* Rs.${info.bal}
+
+*Recent Entries:*
+${lines || "No entries"}
+
+_Sent from Digital Bahi-Khata_`;
+
+  window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
+}
+
+async function shareSlipImage(name) {
+  const info = (ledger[activeTab] || {})[name];
+  if (!info) return;
+  const txns = (info.txns || []).slice(-12);
+  const canvas = document.getElementById("slipCanvas");
+  canvas.height = 360 + txns.length * 46;
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(0, 0, canvas.width, 110);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 32px sans-serif";
+  ctx.fillText("SETHMAN KHATA — PARCHI", 36, 52);
+  ctx.font = "22px sans-serif";
+  ctx.fillStyle = "#94a3b8";
+  ctx.fillText(activeTab === "OUT" ? "CUSTOMER STATEMENT" : "SUPPLIER STATEMENT", 36, 88);
+
+  ctx.fillStyle = "#0f172a";
+  ctx.font = "bold 34px sans-serif";
+  ctx.fillText(name, 36, 165);
+  ctx.fillStyle = activeTab === "OUT" ? "#059669" : "#dc2626";
+  ctx.fillText(`Balance: Rs.${info.bal}`, 36, 212);
+
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.beginPath(); ctx.moveTo(36, 240); ctx.lineTo(684, 240); ctx.stroke();
+
+  let y = 285;
+  ctx.font = "24px monospace";
+  txns.forEach(t => {
+    ctx.fillStyle = "#475569";
+    ctx.fillText(t.d || "--/--", 36, y);
+    ctx.fillStyle = t.t === "+" ? "#059669" : "#dc2626";
+    ctx.fillText(`${t.t}Rs.${t.a}`, 460, y);
+    y += 44;
+  });
+
+  canvas.toBlob(async (blob) => {
+    const file = new File([blob], `${name}_khata.png`, { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: `${name} Khata Slip` });
+    } else {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${name}_khata.png`;
+      a.click();
+    }
+  });
+}
+
+function render() {
+  const outTot = Object.values(ledger.OUT || {}).reduce((s, p) => s + Math.max(0, p.bal || 0), 0);
+  const suppTot = Object.values(ledger.SUPP || {}).reduce((s, p) => s + Math.max(0, p.bal || 0), 0);
+  document.getElementById("tot-out").textContent = "Rs." + outTot;
+  document.getElementById("tot-supp").textContent = "Rs." + suppTot;
+
+  const query = document.getElementById("q").value.trim().toUpperCase();
+  const entries = Object.entries(ledger[activeTab] || {})
+    .filter(([n]) => !query || n.includes(query))
+    .sort((a, b) => {
+      const ba = a[1].bal || 0, bb = b[1].bal || 0;
+      if ((ba <= 0) !== (bb <= 0)) return ba <= 0 ? 1 : -1;
+      return bb - ba || a[0].localeCompare(b[0]);
+    });
+
+  const box = document.getElementById("list");
+  if (!entries.length) {
+    box.innerHTML = `<div class="sub" style="text-align:center;padding:24px;">No accounts in this tab yet.</div>`;
+    return;
+  }
+
+  box.innerHTML = entries.map(([name, info]) => {
+    const isOpen = openParty === name;
+    const bal = info.bal || 0;
+    const txHtml = (info.txns || []).slice().reverse().map(t => `
+      <div class="txn">
+        <span>${t.d || ""}</span>
+        <strong style="color:${t.t === '+' ? 'var(--green)' : 'var(--red)'}">${t.t}Rs.${t.a}</strong>
+      </div>
+    `).join("");
+
+    return `
+      <div class="item">
+        <div class="item-head" onclick="openParty = (openParty === '${name}' ? null : '${name}'); render();">
+          <div>
+            <span class="pname">${name}</span>
+            ${bal <= 0 ? '<span class="badge">SETTLED</span>' : ''}
+          </div>
+          <div class="pbal">Rs.${bal}</div>
+        </div>
+        <div class="details ${isOpen ? 'open' : ''}">
+          ${txHtml || '<div class="sub">No transactions</div>'}
+          <div class="wa-row">
+            <button class="wa-btn wa-text" onclick="shareWhatsAppText('${name}')">WhatsApp List</button>
+            <button class="wa-btn wa-img" onclick="shareSlipImage('${name}')">Share Slip Image</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+if (ledger.rev) {
+  document.getElementById("status").textContent = `Offline Cache • Revision #${ledger.rev}`;
+}
+render();
+</script>
+</body>
+</html>
