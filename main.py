@@ -134,8 +134,11 @@ def require_pin(next_mode):
 
 
 def process_key(key):
+    was_in_view = ui["mode"].startswith("VIEW")
     ui["status_msg"] = ""
-
+    if key in ("UP", "DOWN", "=", "BACK", "VIEW"):
+        ui["scroll_tick"] = 0
+    
     # Global Undo / Redo
     if key == "UNDO":
         if ledger.undo():
@@ -151,12 +154,6 @@ def process_key(key):
             ui["status_msg"] = "REDONE!"
         else:
             ui["status_msg"] = "NO REDO"
-        return
-
-    if key == "LOCK":
-        ledger.lock()
-        ui["mode"] = "LEDGER" if ui["name_buf"] else "CALC"
-        ui["status_msg"] = "PIN LOCKED"
         return
 
     if key == "CHANGE_PIN":
@@ -232,6 +229,8 @@ def process_key(key):
         elif ui["mode"] == "VIEW_LIST":
             ui["mode"] = "VIEW_TYPE"
         else:
+            ledger.lock()
+            ui["pin_buf"] = ""
             ui["mode"] = "LEDGER" if ui["name_buf"] else "CALC"
         return
 
@@ -293,18 +292,23 @@ def process_key(key):
         elif key == "AC":
             ui["pay_buf"] = ""
         elif key == "=":
-            if ui.get("pay_buf"):
-                amt = float(ui["pay_buf"])
-                if amt > 0:
-                    ok, res = ledger.record_entry(key, target_name, "+", amt, 
-                              get_short_ddmm(), 
-                              get_now_ts()
+            pay_text = ui.get("pay_buf", "")
+            if pay_text:
+                pay_amt = float(pay_text)
+                if pay_amt > 0:
+                    ok, result = ledger.record_entry(
+                        ui.get("view_cat", "OUT"),
+                        ui.get("view_name", ""),
+                        "-",
+                        pay_amt,
+                        get_short_ddmm(),
+                        get_now_ts()
                     )
                     if ok:
                         sync.sync_all()
                         ui["status_msg"] = "PAID SAVED!"
                     else:
-                        ui["status_msg"] = str(res)
+                        ui["status_msg"] = str(result)
             ui["pay_buf"] = ""
             ui["hist_idx"] = 0
             ui["mode"] = "VIEW_STMT"
@@ -322,9 +326,12 @@ def process_key(key):
         return
 
     if key == "AC":
+        ledger.lock()
         ui["mode"] = "CALC"
         ui["name_buf"] = ""
         ui["num_buf"] = ""
+        ui["pay_buf"] = ""
+        ui["pin_buf"] = ""
         ui["accumulator"] = 0.0
         ui["pending_op"] = None
         ui["suggest_idx"] = 0
@@ -387,11 +394,13 @@ def process_key(key):
         else:
             ui["status_msg"] = str(res)
 
-    elif len(key) == 1 and key.isalpha():
+    elif (len(key) == 1 and key.isalpha()) or (key == " " and ui["name_buf"] and not ui["name_buf"].endswith(" ")):
         ui["mode"] = "LEDGER"
-        if len(ui["name_buf"]) < 9:
+        if len(ui["name_buf"]) < 24:
             ui["name_buf"] += key.upper()
             ui["suggest_idx"] = 0
+        if was_in_view and not ui["mode"].startswith("VIEW"):
+         ledger.lock()
 
 
 # ==========================================
@@ -430,15 +439,12 @@ refresh_screen()
 
 poll = select.poll()
 poll.register(sys.stdin, select.POLLIN)
+last_scroll_ms = time.ticks_ms()
 
 while True:
     pad_key = read_pad()
     if pad_key:
-        if pad_key == "RAMESH":
-            for ch in "RAMESH":
-                process_key(ch)
-        else:
-            process_key(pad_key)
+        process_key(pad_key)
         refresh_screen()
 
     if sync.poll_ble():
@@ -480,8 +486,6 @@ while True:
             process_key("SUPP")
         elif ch == "\\":
             process_key("BACK" if ui["mode"].startswith("VIEW") or ui["mode"].startswith("PIN_") else "VIEW")
-        elif ch == "!":
-            process_key("LOCK")
         elif ch == "@":
             process_key("CHANGE_PIN")
         elif ch == "~":
@@ -490,9 +494,21 @@ while True:
             process_key("TOGGLE_T2")
         else:
             up = ch.upper()
-            if up.isalpha() or up.isdigit() or up in "+-*/=.":
+            if up.isalpha() or up.isdigit() or up in "+-*/=. ":
                 process_key(up)
         refresh_screen()
+
+    cur_time = get_offline_time()
+    if cur_time != last_shown_time:
+        last_shown_time = cur_time
+        refresh_screen()
+
+    if ui["mode"] in ("VIEW_LIST", "VIEW_STMT", "VIEW_PAY"):
+        now_ms = time.ticks_ms()
+        if time.ticks_diff(now_ms, last_scroll_ms) >= 400:
+            last_scroll_ms = now_ms
+            ui["scroll_tick"] = ui.get("scroll_tick", 0) + 1
+            refresh_screen()
 
     cur_time = get_offline_time()
     if cur_time != last_shown_time:

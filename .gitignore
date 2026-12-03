@@ -1,0 +1,10 @@
+# Local sync backups & generated CSVs
+mobile_khata_backup.json
+khata_report.csv
+khata_v2.json
+khata_tmp.json
+
+# Firmware & Python cache
+*.uf2
+__pycache__/
+*.pyc

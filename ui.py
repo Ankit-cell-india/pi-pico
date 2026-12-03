@@ -1,6 +1,8 @@
 # ==========================================
 # 1B. DYNAMIC CGRAM SETS (3-ROW & DIAGONAL-SLASH 2-ROW)
 # ==========================================
+
+
 GLYPHS_3R = [
     [0x1F, 0x1F, 0x1F, 0x00, 0x00, 0x00, 0x00, 0x00],  # 0: Top bar
     [0x00, 0x00, 0x00, 0x00, 0x00, 0x1F, 0x1F, 0x1F],  # 1: Bottom bar
@@ -56,10 +58,19 @@ MED_FONT_2R = {
 
 class DisplayUI:
     def __init__(self, lcd):
+    
         self.lcd = lcd
         self.active_font_tier = None
         self.last_lines = ["", "", "", ""]
         self.set_font_tier(3)
+    def _marquee(self, text, width, tick):
+        if len(text) <= width:
+            return f"{text:<{width}}"
+        padded = text + "   "
+        offset = tick % len(padded)
+        doubled = padded + padded
+        return doubled[offset:offset + width]   
+        
 
     def set_font_tier(self, tier):
         if self.active_font_tier == tier or not self.lcd:
@@ -126,7 +137,7 @@ class DisplayUI:
                 "SECURITY PIN LOCK   ",
                 f"PIN: [ {stars} ]      ",
                 f"{msg:<20}"[:20],
-                "4 DIGITS   \\:CANCEL "
+                "4 DIGITS   <:CANCEL "
             ]
 
         elif mode == "PIN_CHANGE":
@@ -141,68 +152,78 @@ class DisplayUI:
             ]
 
         elif mode == "VIEW_TYPE":
-            sel = ui.get("view_type_idx", 0)
-            c0 = ">" if sel == 0 else " "
-            c1 = ">" if sel == 1 else " "
-            tot_out, _ = ledger.bucket_total("OUT")
-            tot_supp, _ = ledger.bucket_total("SUPP")
-            lines = [
-                "KHATA LEDGER (LOCK:!)",
-                f"{c0} OUT  Rs.{tot_out}"[:20],
-                f"{c1} SUPP Rs.{tot_supp}"[:20],
-                "UP/DN  ENTER  \\:BACK"
-            ]
+         sel = ui.get("view_type_idx", 0)
+         c0 = ">" if sel == 0 else " "
+         c1 = ">" if sel == 1 else " "
+         tot_out, _ = ledger.bucket_total("OUT")
+         tot_supp, _ = ledger.bucket_total("SUPP")
+         lines = [
+             "KHATA LEDGER        ",
+             f"{c0} CUST  Rs.{tot_out}"[:20],
+             f"{c1} SUPP  Rs.{tot_supp}"[:20],
+             "UP/DN  ENTER  <:BACK"
+         ]
 
         elif mode == "VIEW_LIST":
-            cat = ui.get("view_cat", "OUT")
-            parties, _ = ledger.list_parties(cat, now_ts)
-            hdr = f"{cat} KHATA ({len(parties)})"[:20]
-            if not parties:
-                lines = [hdr, "NO PARTIES YET", "", "PRESS \\ TO GO BACK"]
-            else:
-                idx = ui.get("view_idx", 0) % len(parties)
-                start = max(0, idx - 2)
-                lines = [hdr]
-                for i in range(start, min(start + 3, len(parties))):
-                    n, bal, overdue = parties[i]
-                    cur = ">" if i == idx else ("!" if overdue else " ")
-                    lines.append(f"{cur}{n[:10]:<10} Rs.{bal}"[:20])
-                while len(lines) < 4:
-                    lines.append("")
+         cat = ui.get("view_cat", "OUT")
+         cat_lbl = "CUST" if cat == "OUT" else "SUPP"
+         hdr = f"{cat_lbl} KHATA ({len(parties)})"[:20]
+         tick = ui.get("scroll_tick", 0)
+         if not parties:
+             lines = [hdr, "NO PARTIES YET", "", "PRESS < TO GO BACK"]
+         else:
+             idx = ui.get("view_idx", 0) % len(parties)
+             start = max(0, idx - 2)
+             lines = [hdr]
+             for i in range(start, min(start + 3, len(parties))):
+                 n, bal, overdue = parties[i]
+                 cur = ">" if i == idx else ("!" if overdue else " ")
+                 disp_n = self._marquee(n, 10, tick) if i == idx else f"{n[:10]:<10}"
+                 lines.append(f"{cur}{disp_n} Rs.{bal}"[:20])
+             while len(lines) < 4:
+                 lines.append("")
 
         elif mode == "VIEW_STMT":
-            cat = ui.get("view_cat", "OUT")
-            name = ui.get("view_name", "")
-            party, _ = ledger.get_party(cat, name)
-            if not party or not party.get("txns"):
-                lines = [f"{name[:12]:<12} NO DATA"[:20], "NO ENTRIES YET", "", "PRESS \\ TO GO BACK"]
-            else:
-                bal = party["bal"]
-                hdr = f"{name[:10]:<10} Rs.{bal}"[:20]
-                txns = list(reversed(party["txns"]))
-                max_top = max(0, len(txns) - 3)
-                top = min(max(0, ui.get("hist_idx", 0)), max_top)
-                ui["hist_idx"] = top
-                lines = [hdr]
-                for e in txns[top:top + 3]:
-                    amt = f"{e['t']}Rs.{e['a']}"
-                    lines.append(f"{amt:<13} {e['d']:>5}"[:20])
-                while len(lines) < 4:
-                    lines.append("")
+         cat = ui.get("view_cat", "OUT")
+         name = ui.get("view_name", "")
+         party, _ = ledger.get_party(cat, name)
+         tick = ui.get("scroll_tick", 0)
+         if not party:
+             lines = [name[:20], "NO RECORDS FOUND", "", "PRESS < TO GO BACK"]
+         else:
+             bal_str = f"Rs.{party['bal']}"
+             name_w = max(6, 19 - len(bal_str))
+             disp_name = self._marquee(name, name_w, tick)
+             hdr = f"{disp_name} {bal_str}"[:20]
+             txns = list(reversed(party["txns"]))
+             if not txns:
+                 lines = [hdr, "NO TRANSACTIONS", "", "-:PAY  <:BACK"]
+             else:
+                 h_idx = ui.get("hist_idx", 0) % len(txns)
+                 start = max(0, h_idx - 1)
+                 lines = [hdr]
+                 for i in range(start, min(start + 2, len(txns))):
+                     tx = txns[i]
+                     cur = ">" if i == h_idx else " "
+                     amt_s = f"{tx['t']}Rs.{tx['a']}"
+                     lines.append(f"{cur}{amt_s:<12} {tx['d']}"[:20])
+                 while len(lines) < 3:
+                     lines.append("")
+                 lines.append("-:PAY  <:BACK")
 
         elif mode == "VIEW_PAY":
-            cat = ui.get("view_cat", "OUT")
-            name = ui.get("view_name", "")
-            party, _ = ledger.get_party(cat, name)
-            bal = party["bal"] if party else 0
-            amt_str = ui.get("pay_buf", "")
-            lines = [
-                f"PAY/CLR: {name[:11]}"[:20],
-                f"BAL: Rs.{bal}"[:20],
-                f"MINUS: -{amt_str}"[:20],
-                "ENTER:OK   \\:CANCEL"
-            ]
-
+         name = ui.get("view_name", "")
+         cat = ui.get("view_cat", "OUT")
+         party, _ = ledger.get_party(cat, name)
+         bal = party["bal"] if party else 0
+         pay_s = ui.get("pay_buf", "") or "0"
+         disp_name = self._marquee(name, 11, ui.get("scroll_tick", 0))
+         lines = [
+             f"PAY/CLR: {disp_name}"[:20],
+             f"BAL: Rs.{bal}"[:20],
+             f"MINUS: -{pay_s}"[:20],
+             "ENTER:OK   <:CANCEL"
+         ]
         elif mode == "CALC" and not ui["name_buf"]:
             top_msg = ui["status_msg"] if ui["status_msg"] else time_str
             l0 = f"{top_msg:<10} {date_str}"[:20]
@@ -211,15 +232,16 @@ class DisplayUI:
             lines = [l0] + self.render_calc_number(val_str, op_char, ui["enable_tier2"])
 
         else:
-            l0 = f"N:{active_name:<8} {date_str}"[:20]
+            shown_name = active_name[-8:]
+            l0 = f"N:{shown_name:<8} {date_str}"[:20]
             if ledger.unlocked and active_name in ledger.data["OUT"]:
-                l1 = f"[OUT] Rs.{ledger.data['OUT'][active_name]['bal']}"[:20]
+                l1 = f"[CUST] Rs.{ledger.data['OUT'][active_name]['bal']}"[:20]
             elif ledger.unlocked and active_name in ledger.data["SUPP"]:
                 l1 = f"[SUPP] Rs.{ledger.data['SUPP'][active_name]['bal']}"[:20]
             elif active_name in ledger.data["OUT"] or active_name in ledger.data["SUPP"]:
-                l1 = "LOCKED (\\ TO VIEW)"
+                l1 = "LOCKED (< TO VIEW)"
             else:
-                l1 = ";:OUT +   ':SUPP +"
+                l1 = "CUST. +    SUPP +   "
             op_str = ui["pending_op"] if ui["pending_op"] else " "
             val_str = ui["num_buf"] if ui["num_buf"] else f"{ui['accumulator']:g}"
             l2 = f"{op_str} {val_str:>18}"[:20]
