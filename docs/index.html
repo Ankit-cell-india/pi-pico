@@ -85,6 +85,29 @@
 <canvas id="slipCanvas" width="720" height="960" style="display:none;"></canvas>
 
 <script>
+
+  let wifiTimer = null;
+function startWifiSync() {
+  const saved = localStorage.getItem("khata_pc_url") || "http://192.168.1.10:8085";
+  const url = prompt("Enter Laptop Sync URL from wifi_bridge.py:", saved);
+  if (!url) return;
+  localStorage.setItem("khata_pc_url", url);
+  if (wifiTimer) clearInterval(wifiTimer);
+  const pull = async () => {
+    try {
+      const res = await fetch(url);
+      const data = await res.json();
+      if (data.app === "SETHMAN_KHATA" && data.rev !== ledger.rev) {
+        saveLedger(data);
+      }
+      document.getElementById("status").textContent = `Live Wi-Fi • Rev #${ledger.rev || 0}`;
+    } catch (e) {
+      document.getElementById("status").textContent = "Waiting for laptop bridge...";
+    }
+  };
+  pull();
+  wifiTimer = setInterval(pull, 2000);
+}
 const BLE_SERVICE = 0xFFE0;
 const BLE_CHAR    = 0xFFE1;
 
