@@ -3,123 +3,324 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>SETHMAN KHATA — Mobile</title>
+<title>SETHMAN KHATA</title>
 <style>
   :root {
-    --bg: #0f172a; --card: #1e293b; --border: #334155;
-    --text: #f8fafc; --muted: #94a3b8;
-    --green: #10b981; --red: #ef4444; --blue: #38bdf8; --wa: #25D366;
+    --bg: #0b1120;
+    --surface: #131c31;
+    --card: #19243d;
+    --border: #283655;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --green: #10b981;
+    --red: #f43f5e;
+    --blue: #38bdf8;
+    --wa: #25D366;
   }
-  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
-  body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 80px; }
-  .top { position: sticky; top: 0; z-index: 10; background: #0b1120; padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
-  .top h1 { margin: 0; font-size: 1.05rem; letter-spacing: 0.4px; }
-  .sub { font-size: 0.75rem; color: var(--muted); }
-  .sync-btn { background: var(--blue); color: #0f172a; border: none; padding: 8px 14px; border-radius: 999px; font-weight: 700; font-size: 0.82rem; cursor: pointer; }
-  .summary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px 16px 6px; }
-  .scard { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
-  .scard .lbl { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; }
-  .scard .amt { font-size: 1.35rem; font-weight: 700; margin-top: 4px; }
-  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 16px; }
-  .tab { background: var(--card); border: 1px solid var(--border); color: var(--muted); padding: 11px; border-radius: 10px; font-weight: 700; font-size: 0.9rem; text-align: center; cursor: pointer; }
-  .tab.active.cust { border-color: var(--green); color: var(--green); background: rgba(16,185,129,0.1); }
-  .tab.active.supp { border-color: var(--red); color: var(--red); background: rgba(239,68,68,0.1); }
-  .search-box { padding: 0 16px 10px; }
-  .search-box input { width: 100%; background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 11px 14px; border-radius: 10px; font-size: 0.95rem; }
-  .list { padding: 0 16px; display: flex; flex-direction: column; gap: 10px; }
-  .item { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
-  .item-head { display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
-  .pname { font-weight: 700; font-size: 1rem; }
-  .pbal { font-weight: 700; font-size: 1.05rem; }
-  .badge { font-size: 0.68rem; padding: 2px 7px; border-radius: 999px; margin-left: 6px; background: #064e3b; color: #6ee7b7; }
-  .details { display: none; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
-  .details.open { display: block; }
-  .txn { display: flex; justify-content: space-between; font-size: 0.85rem; padding: 4px 0; color: var(--muted); }
-  .wa-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
-  .wa-btn { border: none; border-radius: 8px; padding: 10px; font-weight: 700; font-size: 0.82rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; }
-  .wa-text { background: var(--wa); color: #052e16; }
-  .wa-img  { background: #334155; color: var(--text); }
-  .paste-bar { margin: 16px; padding: 12px; background: var(--card); border: 1px dashed var(--border); border-radius: 10px; font-size: 0.8rem; color: var(--muted); }
-  .paste-bar button { margin-top: 8px; background: #334155; color: var(--text); border: none; padding: 7px 12px; border-radius: 6px; font-size: 0.8rem; }
+  * {
+    box-sizing: border-box;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    display: block;
+    width: 100%;
+    overflow-x: hidden;
+  }
+  .app {
+    max-width: 480px;
+    margin: 0 auto;
+    min-height: 100vh;
+    padding-bottom: 48px;
+    background: var(--bg);
+  }
+  .top {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(11, 17, 32, 0.95);
+    backdrop-filter: blur(8px);
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .brand h1 {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+  }
+  .sub {
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .btn-group {
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .pill-btn {
+    border: none;
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-weight: 700;
+    font-size: 0.78rem;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .pill-wifi {
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .pill-ble {
+    background: var(--blue);
+    color: #082f49;
+  }
+  .summary {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    padding: 16px 16px 8px;
+  }
+  .scard {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+  }
+  .scard .lbl {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--muted);
+    letter-spacing: 0.4px;
+  }
+  .scard .amt {
+    font-size: 1.4rem;
+    font-weight: 800;
+    margin-top: 6px;
+  }
+  .tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    padding: 10px 16px;
+  }
+  .tab {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    color: var(--muted);
+    padding: 12px;
+    border-radius: 12px;
+    font-weight: 700;
+    font-size: 0.85rem;
+    text-align: center;
+    cursor: pointer;
+  }
+  .tab.active.cust {
+    border-color: var(--green);
+    color: var(--green);
+    background: rgba(16, 185, 129, 0.12);
+  }
+  .tab.active.supp {
+    border-color: var(--red);
+    color: var(--red);
+    background: rgba(244, 63, 94, 0.12);
+  }
+  .search-box {
+    padding: 4px 16px 12px;
+  }
+  .search-box input {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 12px 14px;
+    border-radius: 12px;
+    font-size: 0.95rem;
+    outline: none;
+  }
+  .search-box input:focus {
+    border-color: var(--blue);
+  }
+  .list {
+    padding: 0 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 16px;
+  }
+  .item-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    cursor: pointer;
+  }
+  .name-wrap {
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    white-space: nowrap;
+    scrollbar-width: none;
+  }
+  .name-wrap::-webkit-scrollbar {
+    display: none;
+  }
+  .pname {
+    font-weight: 700;
+    font-size: 1rem;
+  }
+  .pbal {
+    font-weight: 800;
+    font-size: 1.05rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .badge {
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    margin-left: 8px;
+    background: rgba(16, 185, 129, 0.18);
+    color: var(--green);
+  }
+  .details {
+    display: none;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+  .details.open {
+    display: block;
+  }
+  .txn {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.88rem;
+    padding: 5px 0;
+    color: var(--muted);
+  }
+  .wa-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .wa-btn {
+    border: none;
+    border-radius: 10px;
+    padding: 11px 10px;
+    font-weight: 700;
+    font-size: 0.82rem;
+    cursor: pointer;
+    text-align: center;
+  }
+  .wa-text {
+    background: var(--wa);
+    color: #052e16;
+  }
+  .wa-img {
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .paste-bar {
+    margin: 18px 16px 0;
+    padding: 14px;
+    background: var(--surface);
+    border: 1px dashed var(--border);
+    border-radius: 14px;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+  .paste-bar button {
+    margin-top: 10px;
+    width: 100%;
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-weight: 700;
+    font-size: 0.82rem;
+    cursor: pointer;
+  }
 </style>
 </head>
 <body>
 
-<div class="top">
-  <div>
-    <h1>SETHMAN KHATA</h1>
-    <div class="sub" id="status">Offline Cache • Rev #0</div>
+<div class="app">
+  <div class="top">
+    <div class="brand">
+      <h1>SETHMAN KHATA</h1>
+      <div class="sub" id="status">Offline Cache • Rev #0</div>
+    </div>
+    <div class="btn-group">
+      <button class="pill-btn pill-wifi" onclick="startWifiSync()">PC Wi-Fi</button>
+      <button class="pill-btn pill-ble" onclick="connectBLE()">BLE Sync</button>
+    </div>
   </div>
-  <div style="display:flex;gap:6px;">
-  <button class="sync-btn" style="background:#334155;color:#f8fafc;" onclick="startWifiSync()">PC Wi-Fi</button>
-  <button class="sync-btn" onclick="connectBLE()">BLE Sync</button>
-</div>
 
-<div class="summary">
-  <div class="scard">
-    <div class="lbl">Customers (Lena)</div>
-    <div class="amt" style="color:var(--green)" id="tot-out">Rs.0</div>
+  <div class="summary">
+    <div class="scard">
+      <div class="lbl">CUST (LENA)</div>
+      <div class="amt" style="color:var(--green)" id="tot-out">Rs.0</div>
+    </div>
+    <div class="scard">
+      <div class="lbl">SUPP (DENA)</div>
+      <div class="amt" style="color:var(--red)" id="tot-supp">Rs.0</div>
+    </div>
   </div>
-  <div class="scard">
-    <div class="lbl">Suppliers (Dena)</div>
-    <div class="amt" style="color:var(--red)" id="tot-supp">Rs.0</div>
+
+  <div class="tabs">
+    <div class="tab active cust" id="tab-out" onclick="switchTab('OUT')">CUSTOMERS</div>
+    <div class="tab supp" id="tab-supp" onclick="switchTab('SUPP')">SUPPLIERS</div>
   </div>
-</div>
 
-<div class="tabs">
-  <div class="tab active cust" id="tab-out" onclick="switchTab('OUT')">CUSTOMERS</div>
-  <div class="tab supp" id="tab-supp" onclick="switchTab('SUPP')">SUPPLIERS</div>
-</div>
+  <div class="search-box">
+    <input type="text" id="q" placeholder="Search name..." oninput="render()">
+  </div>
 
-<div class="search-box">
-  <input type="text" id="q" placeholder="Search name..." oninput="render()">
-</div>
+  <div class="list" id="list"></div>
 
-<div class="list" id="list"></div>
-
-<div class="paste-bar">
-  <div>Testing without Bluetooth? Paste a <code>@@SYNC:...@@</code> packet or JSON backup:</div>
-  <button onclick="manualPaste()">Paste Sync Packet</button>
+  <div class="paste-bar">
+    <div>Manual import: paste a <code>@@SYNC:...@@</code> packet or JSON backup</div>
+    <button onclick="manualPaste()">Paste Sync Packet</button>
+  </div>
 </div>
 
 <canvas id="slipCanvas" width="720" height="960" style="display:none;"></canvas>
 
 <script>
-
-  let wifiTimer = null;
-function startWifiSync() {
-  const saved = localStorage.getItem("khata_pc_url") || "http://192.168.1.10:8085";
-  const url = prompt("Enter Laptop Sync URL from wifi_bridge.py:", saved);
-  if (!url) return;
-  localStorage.setItem("khata_pc_url", url);
-  if (wifiTimer) clearInterval(wifiTimer);
-  const pull = async () => {
-    try {
-      const res = await fetch(url);
-      const data = await res.json();
-      if (data.app === "SETHMAN_KHATA" && data.rev !== ledger.rev) {
-        saveLedger(data);
-      }
-      document.getElementById("status").textContent = `Live Wi-Fi • Rev #${ledger.rev || 0}`;
-    } catch (e) {
-      document.getElementById("status").textContent = "Waiting for laptop bridge...";
-    }
-  };
-  pull();
-  wifiTimer = setInterval(pull, 2000);
-}
 const BLE_SERVICE = 0xFFE0;
 const BLE_CHAR    = 0xFFE1;
 
 let activeTab = "OUT";
 let openParty = null;
 let rxBuffer = "";
+let wifiTimer = null;
 let ledger = JSON.parse(localStorage.getItem("khata_mobile_v2") || '{"rev":0,"OUT":{},"SUPP":{}}');
 
 function saveLedger(data) {
   ledger = data;
   localStorage.setItem("khata_mobile_v2", JSON.stringify(ledger));
-  document.getElementById("status").textContent = `Synced • Revision #${ledger.rev || 0}`;
+  document.getElementById("status").textContent = `Synced • Rev #${ledger.rev || 0}`;
   render();
 }
 
@@ -145,9 +346,31 @@ function handleIncomingChunk(text) {
   }
 }
 
+function startWifiSync() {
+  const saved = localStorage.getItem("khata_pc_url") || "http://192.168.1.10:8085";
+  const url = prompt("Enter Laptop Sync URL from wifi_bridge.py:", saved);
+  if (!url) return;
+  localStorage.setItem("khata_pc_url", url);
+  if (wifiTimer) clearInterval(wifiTimer);
+  const pull = async () => {
+    try {
+      const res = await fetch(url);
+      const data = await res.json();
+      if (data.app === "SETHMAN_KHATA" && data.rev !== ledger.rev) {
+        saveLedger(data);
+      }
+      document.getElementById("status").textContent = `Live Wi-Fi • Rev #${ledger.rev || 0}`;
+    } catch (e) {
+      document.getElementById("status").textContent = "Waiting for laptop bridge...";
+    }
+  };
+  pull();
+  wifiTimer = setInterval(pull, 2000);
+}
+
 async function connectBLE() {
   if (!navigator.bluetooth) {
-    alert("Web Bluetooth requires Chrome on Android over HTTPS (GitHub Pages).");
+    alert("Web Bluetooth requires Chrome on Android over HTTPS.");
     return;
   }
   try {
@@ -164,9 +387,9 @@ async function connectBLE() {
       const chunk = new TextDecoder().decode(ev.target.value);
       handleIncomingChunk(chunk);
     });
-    document.getElementById("status").textContent = "Connected! Press ~ on Khata to sync";
+    document.getElementById("status").textContent = "BLE Connected • Ready";
   } catch (err) {
-    document.getElementById("status").textContent = "Bluetooth cancelled or unavailable";
+    document.getElementById("status").textContent = "Bluetooth cancelled";
   }
 }
 
@@ -185,7 +408,7 @@ function shareWhatsAppText(name) {
   if (!info) return;
   const label = activeTab === "OUT" ? "Customer Statement (Lena)" : "Supplier Statement (Dena)";
   const lines = (info.txns || []).slice(-10).map(t =>
-    `• ${t.d || "--/--"} : ${t.t}Rs.${t.a}`
+    `${t.d || "--/--"} : ${t.t}Rs.${t.a}`
   ).join("\n");
 
   const msg =
@@ -194,9 +417,7 @@ function shareWhatsAppText(name) {
 *Total Balance:* Rs.${info.bal}
 
 *Recent Entries:*
-${lines || "No entries"}
-
-_Sent from Digital Bahi-Khata_`;
+${lines || "No entries"}`;
 
   window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
 }
@@ -277,6 +498,7 @@ function render() {
   box.innerHTML = entries.map(([name, info]) => {
     const isOpen = openParty === name;
     const bal = info.bal || 0;
+    const safeName = name.replace(/'/g, "\\'");
     const txHtml = (info.txns || []).slice().reverse().map(t => `
       <div class="txn">
         <span>${t.d || ""}</span>
@@ -286,8 +508,8 @@ function render() {
 
     return `
       <div class="item">
-        <div class="item-head" onclick="openParty = (openParty === '${name}' ? null : '${name}'); render();">
-          <div>
+        <div class="item-head" onclick="openParty = (openParty === '${safeName}' ? null : '${safeName}'); render();">
+          <div class="name-wrap">
             <span class="pname">${name}</span>
             ${bal <= 0 ? '<span class="badge">SETTLED</span>' : ''}
           </div>
@@ -296,8 +518,8 @@ function render() {
         <div class="details ${isOpen ? 'open' : ''}">
           ${txHtml || '<div class="sub">No transactions</div>'}
           <div class="wa-row">
-            <button class="wa-btn wa-text" onclick="shareWhatsAppText('${name}')">WhatsApp List</button>
-            <button class="wa-btn wa-img" onclick="shareSlipImage('${name}')">Share Slip Image</button>
+            <button class="wa-btn wa-text" onclick="shareWhatsAppText('${safeName}')">WhatsApp List</button>
+            <button class="wa-btn wa-img" onclick="shareSlipImage('${safeName}')">Share Slip Image</button>
           </div>
         </div>
       </div>
@@ -306,7 +528,7 @@ function render() {
 }
 
 if (ledger.rev) {
-  document.getElementById("status").textContent = `Offline Cache • Revision #${ledger.rev}`;
+  document.getElementById("status").textContent = `Offline Cache • Rev #${ledger.rev}`;
 }
 render();
 </script>
