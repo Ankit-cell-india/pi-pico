@@ -50,7 +50,9 @@
     <h1>SETHMAN KHATA</h1>
     <div class="sub" id="status">Offline Cache • Rev #0</div>
   </div>
-  <button class="sync-btn" onclick="connectBLE()">Sync Device</button>
+  <div style="display:flex;gap:6px;">
+  <button class="sync-btn" style="background:#334155;color:#f8fafc;" onclick="startWifiSync()">PC Wi-Fi</button>
+  <button class="sync-btn" onclick="connectBLE()">BLE Sync</button>
 </div>
 
 <div class="summary">
