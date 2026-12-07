@@ -4,6 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>SETHMAN KHATA</title>
+  <meta name="theme-color" content="#0b1120">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SethMan Khata">
+<link id="favicon-link" rel="icon" type="image/png">
+<link id="apple-icon-link" rel="apple-touch-icon">
+<link id="manifest-link" rel="manifest">
 <style>
   :root {
     --bg: #0b1120;
@@ -267,15 +274,17 @@
 
 <div class="app">
   <div class="top">
-    <div class="brand">
-      <h1>SETHMAN KHATA</h1>
-      <div class="sub" id="status">Offline Cache • Rev #0</div>
-    </div>
-    <div class="btn-group">
-      <button class="pill-btn pill-wifi" onclick="startWifiSync()">PC Wi-Fi</button>
-      <button class="pill-btn pill-ble" onclick="connectBLE()">BLE Sync</button>
-    </div>
+    <div class="brand" style="display:flex;align-items:center;gap:10px;">
+  <svg width="36" height="36" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;">
+    <rect width="64" height="64" rx="16" fill="#131c31" stroke="#283655" stroke-width="2"/>
+    <path d="M12 14C12 10.6863 14.6863 8 18 8H22V56H18C14.6863 56 12 53.3137 12 50V14Z" fill="#10b981"/>
+    <text x="41" y="43" text-anchor="middle" fill="#f8fafc" font-family="system-ui, sans-serif" font-weight="800" font-size="30">₹</text>
+  </svg>
+  <div>
+    <h1>SETHMAN KHATA</h1>
+    <div class="sub" id="status">Offline Cache • Rev #0</div>
   </div>
+</div>
 
   <div class="summary">
     <div class="scard">
