@@ -550,6 +550,65 @@ function render() {
 if (ledger.rev) {
   document.getElementById("status").textContent = `Offline Cache • Rev #${ledger.rev}`;
 }
+ function drawLogoPNG(size) {
+  const c = document.createElement("canvas");
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext("2d");
+
+  // Full-bleed dark background (required for Android adaptive masks)
+  ctx.fillStyle = "#0b1120";
+  ctx.fillRect(0, 0, size, size);
+
+  // Inner ledger card inside 20% safe zone
+  const pad = size * 0.16;
+  const w = size - pad * 2;
+  const r = size * 0.14;
+  ctx.fillStyle = "#16223b";
+  ctx.beginPath();
+  ctx.roundRect(pad, pad, w, w, r);
+  ctx.fill();
+
+  // Emerald green ledger spine on left
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = "#10b981";
+  ctx.fillRect(pad, pad, w * 0.18, w);
+  ctx.restore();
+
+  // Crisp Rupee symbol
+  ctx.fillStyle = "#f8fafc";
+  ctx.font = `800 ${Math.round(size * 0.38)}px system-ui, -apple-system, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("₹", size * 0.55, size * 0.53);
+
+  return c.toDataURL("image/png");
+}
+
+function initAppIcons() {
+  const icon192 = drawLogoPNG(192);
+  const icon512 = drawLogoPNG(512);
+
+  document.getElementById("favicon-link").href = icon192;
+  document.getElementById("apple-icon-link").href = icon192;
+
+  const manifest = {
+    name: "SETHMAN KHATA",
+    short_name: "Khata",
+    start_url: window.location.href,
+    display: "standalone",
+    background_color: "#0b1120",
+    theme_color: "#0b1120",
+    icons: [
+      { src: icon192, sizes: "192x192", type: "image/png", purpose: "any maskable" },
+      { src: icon512, sizes: "512x512", type: "image/png", purpose: "any maskable" }
+    ]
+  };
+  const blob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+  document.getElementById("manifest-link").href = URL.createObjectURL(blob);
+}
+  initAppIcons();
 render();
 </script>
 </body>
