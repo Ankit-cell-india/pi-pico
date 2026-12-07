@@ -318,9 +318,20 @@ let wifiTimer = null;
 let ledger = JSON.parse(localStorage.getItem("khata_mobile_v2") || '{"rev":0,"OUT":{},"SUPP":{}}');
 
 function saveLedger(data) {
+  const incomingId = data.id || "DEFAULT";
+  const pairedId = localStorage.getItem("khata_paired_id");
+
+  if (pairedId && pairedId !== incomingId) {
+    const ok = confirm(
+      `Warning: Your phone is linked to Box #${pairedId}, but this data is from Box #${incomingId}.\n\nReplace your Khata with Box #${incomingId}?`
+    );
+    if (!ok) return;
+  }
+
+  localStorage.setItem("khata_paired_id", incomingId);
   ledger = data;
   localStorage.setItem("khata_mobile_v2", JSON.stringify(ledger));
-  document.getElementById("status").textContent = `Synced • Rev #${ledger.rev || 0}`;
+  document.getElementById("status").textContent = `Box #${incomingId} • Rev #${ledger.rev || 0}`;
   render();
 }
 
