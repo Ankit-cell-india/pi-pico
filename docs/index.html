@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>SETHMAN KHATA</title>
-  <meta name="theme-color" content="#0b1120">
+<title>SETHMAN</title>
+<meta name="theme-color" content="#0b1120">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="SethMan Khata">
+<meta name="apple-mobile-web-app-title" content="SethMan">
 <link id="favicon-link" rel="icon" type="image/png">
 <link id="apple-icon-link" rel="apple-touch-icon">
 <link id="manifest-link" rel="manifest">
@@ -34,11 +34,12 @@
     padding: 0;
     background: var(--bg);
     color: var(--text);
-    display: block;
     width: 100%;
     overflow-x: hidden;
   }
   .app {
+    display: flex;
+    flex-direction: column;
     max-width: 480px;
     margin: 0 auto;
     min-height: 100vh;
@@ -56,31 +57,38 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
   }
   .brand h1 {
     margin: 0;
-    font-size: 1.05rem;
+    font-size: 1.1rem;
     font-weight: 800;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.6px;
     white-space: nowrap;
   }
   .sub {
-    font-size: 0.75rem;
+    font-size: 0.74rem;
     color: var(--muted);
     margin-top: 2px;
+    white-space: nowrap;
   }
   .btn-group {
     display: flex;
-    gap: 8px;
+    gap: 6px;
     flex-shrink: 0;
   }
   .pill-btn {
     border: none;
-    padding: 8px 12px;
+    padding: 8px 11px;
     border-radius: 10px;
     font-weight: 700;
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     white-space: nowrap;
     cursor: pointer;
   }
@@ -274,17 +282,22 @@
 
 <div class="app">
   <div class="top">
-    <div class="brand" style="display:flex;align-items:center;gap:10px;">
-  <svg width="36" height="36" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;">
-    <rect width="64" height="64" rx="16" fill="#131c31" stroke="#283655" stroke-width="2"/>
-    <path d="M12 14C12 10.6863 14.6863 8 18 8H22V56H18C14.6863 56 12 53.3137 12 50V14Z" fill="#10b981"/>
-    <text x="41" y="43" text-anchor="middle" fill="#f8fafc" font-family="system-ui, sans-serif" font-weight="800" font-size="30">₹</text>
-  </svg>
-  <div>
-    <h1>SETHMAN KHATA</h1>
-    <div class="sub" id="status">Offline Cache • Rev #0</div>
+    <div class="brand">
+      <svg width="36" height="36" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;">
+        <rect width="64" height="64" rx="16" fill="#131c31" stroke="#283655" stroke-width="2"/>
+        <path d="M12 14C12 10.6863 14.6863 8 18 8H22V56H18C14.6863 56 12 53.3137 12 50V14Z" fill="#10b981"/>
+        <text x="41" y="43" text-anchor="middle" fill="#f8fafc" font-family="system-ui, sans-serif" font-weight="800" font-size="30">₹</text>
+      </svg>
+      <div>
+        <h1>SETHMAN</h1>
+        <div class="sub" id="status">Offline Cache • Rev #0</div>
+      </div>
+    </div>
+    <div class="btn-group">
+      <button class="pill-btn pill-wifi" onclick="startWifiSync()">PC Wi-Fi</button>
+      <button class="pill-btn pill-ble" onclick="connectBLE()">BLE Sync</button>
+    </div>
   </div>
-</div>
 
   <div class="summary">
     <div class="scard">
@@ -326,13 +339,68 @@ let rxBuffer = "";
 let wifiTimer = null;
 let ledger = JSON.parse(localStorage.getItem("khata_mobile_v2") || '{"rev":0,"OUT":{},"SUPP":{}}');
 
+function drawLogoPNG(size) {
+  const c = document.createElement("canvas");
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext("2d");
+
+  ctx.fillStyle = "#0b1120";
+  ctx.fillRect(0, 0, size, size);
+
+  const pad = size * 0.16;
+  const w = size - pad * 2;
+  const r = size * 0.14;
+  ctx.fillStyle = "#16223b";
+  ctx.beginPath();
+  ctx.roundRect(pad, pad, w, w, r);
+  ctx.fill();
+
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = "#10b981";
+  ctx.fillRect(pad, pad, w * 0.18, w);
+  ctx.restore();
+
+  ctx.fillStyle = "#f8fafc";
+  ctx.font = `800 ${Math.round(size * 0.38)}px system-ui, -apple-system, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("₹", size * 0.55, size * 0.53);
+
+  return c.toDataURL("image/png");
+}
+
+function initAppIcons() {
+  const icon192 = drawLogoPNG(192);
+  const icon512 = drawLogoPNG(512);
+
+  document.getElementById("favicon-link").href = icon192;
+  document.getElementById("apple-icon-link").href = icon192;
+
+  const manifest = {
+    name: "SETHMAN",
+    short_name: "SethMan",
+    start_url: window.location.href,
+    display: "standalone",
+    background_color: "#0b1120",
+    theme_color: "#0b1120",
+    icons: [
+      { src: icon192, sizes: "192x192", type: "image/png", purpose: "any maskable" },
+      { src: icon512, sizes: "512x512", type: "image/png", purpose: "any maskable" }
+    ]
+  };
+  const blob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+  document.getElementById("manifest-link").href = URL.createObjectURL(blob);
+}
+
 function saveLedger(data) {
   const incomingId = data.id || "DEFAULT";
   const pairedId = localStorage.getItem("khata_paired_id");
 
   if (pairedId && pairedId !== incomingId) {
     const ok = confirm(
-      `Warning: Your phone is linked to Box #${pairedId}, but this data is from Box #${incomingId}.\n\nReplace your Khata with Box #${incomingId}?`
+      `Warning: Your phone is linked to Box #${pairedId}, but this data is from Box #${incomingId}.\n\nReplace your records with Box #${incomingId}?`
     );
     if (!ok) return;
   }
@@ -340,7 +408,7 @@ function saveLedger(data) {
   localStorage.setItem("khata_paired_id", incomingId);
   ledger = data;
   localStorage.setItem("khata_mobile_v2", JSON.stringify(ledger));
-  document.getElementById("status").textContent = `Box #${incomingId} • Rev #${ledger.rev || 0}`;
+  document.getElementById("status").textContent = `Synced • Rev #${ledger.rev || 0}`;
   render();
 }
 
@@ -394,7 +462,7 @@ async function connectBLE() {
     return;
   }
   try {
-    document.getElementById("status").textContent = "Searching Khata box...";
+    document.getElementById("status").textContent = "Searching SethMan box...";
     const device = await navigator.bluetooth.requestDevice({
       filters: [{ services: [BLE_SERVICE] }],
       optionalServices: [BLE_SERVICE]
@@ -432,7 +500,7 @@ function shareWhatsAppText(name) {
   ).join("\n");
 
   const msg =
-`*SETHMAN KHATA — ${label}*
+`*SETHMAN — ${label}*
 *Name:* ${name}
 *Total Balance:* Rs.${info.bal}
 
@@ -457,7 +525,7 @@ async function shareSlipImage(name) {
   ctx.fillRect(0, 0, canvas.width, 110);
   ctx.fillStyle = "#ffffff";
   ctx.font = "bold 32px sans-serif";
-  ctx.fillText("SETHMAN KHATA — PARCHI", 36, 52);
+  ctx.fillText("SETHMAN — PARCHI", 36, 52);
   ctx.font = "22px sans-serif";
   ctx.fillStyle = "#94a3b8";
   ctx.fillText(activeTab === "OUT" ? "CUSTOMER STATEMENT" : "SUPPLIER STATEMENT", 36, 88);
@@ -482,13 +550,13 @@ async function shareSlipImage(name) {
   });
 
   canvas.toBlob(async (blob) => {
-    const file = new File([blob], `${name}_khata.png`, { type: "image/png" });
+    const file = new File([blob], `${name}_sethman.png`, { type: "image/png" });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file], title: `${name} Khata Slip` });
+      await navigator.share({ files: [file], title: `${name} Statement` });
     } else {
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `${name}_khata.png`;
+      a.download = `${name}_sethman.png`;
       a.click();
     }
   });
@@ -550,65 +618,7 @@ function render() {
 if (ledger.rev) {
   document.getElementById("status").textContent = `Offline Cache • Rev #${ledger.rev}`;
 }
- function drawLogoPNG(size) {
-  const c = document.createElement("canvas");
-  c.width = size;
-  c.height = size;
-  const ctx = c.getContext("2d");
-
-  // Full-bleed dark background (required for Android adaptive masks)
-  ctx.fillStyle = "#0b1120";
-  ctx.fillRect(0, 0, size, size);
-
-  // Inner ledger card inside 20% safe zone
-  const pad = size * 0.16;
-  const w = size - pad * 2;
-  const r = size * 0.14;
-  ctx.fillStyle = "#16223b";
-  ctx.beginPath();
-  ctx.roundRect(pad, pad, w, w, r);
-  ctx.fill();
-
-  // Emerald green ledger spine on left
-  ctx.save();
-  ctx.clip();
-  ctx.fillStyle = "#10b981";
-  ctx.fillRect(pad, pad, w * 0.18, w);
-  ctx.restore();
-
-  // Crisp Rupee symbol
-  ctx.fillStyle = "#f8fafc";
-  ctx.font = `800 ${Math.round(size * 0.38)}px system-ui, -apple-system, sans-serif`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("₹", size * 0.55, size * 0.53);
-
-  return c.toDataURL("image/png");
-}
-
-function initAppIcons() {
-  const icon192 = drawLogoPNG(192);
-  const icon512 = drawLogoPNG(512);
-
-  document.getElementById("favicon-link").href = icon192;
-  document.getElementById("apple-icon-link").href = icon192;
-
-  const manifest = {
-    name: "SETHMAN KHATA",
-    short_name: "Khata",
-    start_url: window.location.href,
-    display: "standalone",
-    background_color: "#0b1120",
-    theme_color: "#0b1120",
-    icons: [
-      { src: icon192, sizes: "192x192", type: "image/png", purpose: "any maskable" },
-      { src: icon512, sizes: "512x512", type: "image/png", purpose: "any maskable" }
-    ]
-  };
-  const blob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
-  document.getElementById("manifest-link").href = URL.createObjectURL(blob);
-}
-  initAppIcons();
+initAppIcons();
 render();
 </script>
 </body>
