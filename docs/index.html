@@ -101,11 +101,43 @@
     background: var(--blue);
     color: #082f49;
   }
+  .shop-bar {
+    padding: 12px 16px 0;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .shop-select {
+    flex: 1;
+    min-width: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 12px;
+    border-radius: 12px;
+    font-weight: 700;
+    font-size: 0.86rem;
+    outline: none;
+  }
+  .shop-select:focus {
+    border-color: var(--blue);
+  }
+  .shop-rename {
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 10px 12px;
+    border-radius: 12px;
+    font-weight: 700;
+    font-size: 0.78rem;
+    white-space: nowrap;
+    cursor: pointer;
+  }
   .summary {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 12px;
-    padding: 16px 16px 8px;
+    padding: 12px 16px 8px;
   }
   .scard {
     background: var(--surface);
@@ -255,26 +287,49 @@
     color: var(--text);
     border: 1px solid var(--border);
   }
-  .paste-bar {
-    margin: 18px 16px 0;
+  .backup-box {
+    margin: 20px 16px 0;
     padding: 14px;
     background: var(--surface);
-    border: 1px dashed var(--border);
+    border: 1px solid var(--border);
     border-radius: 14px;
-    font-size: 0.82rem;
-    color: var(--muted);
   }
-  .paste-bar button {
-    margin-top: 10px;
-    width: 100%;
+  .backup-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .backup-title {
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    color: var(--text);
+  }
+  .backup-meta {
+    font-size: 0.72rem;
+    color: var(--green);
+  }
+  .backup-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .bk-btn {
     background: var(--card);
     color: var(--text);
     border: 1px solid var(--border);
-    padding: 10px 12px;
+    padding: 10px 8px;
     border-radius: 10px;
     font-weight: 700;
-    font-size: 0.82rem;
+    font-size: 0.78rem;
     cursor: pointer;
+    text-align: center;
+  }
+  .bk-primary {
+    background: rgba(56, 189, 248, 0.14);
+    border-color: var(--blue);
+    color: var(--blue);
   }
 </style>
 </head>
@@ -299,6 +354,11 @@
     </div>
   </div>
 
+  <div class="shop-bar">
+    <select class="shop-select" id="shopSelect" onchange="switchShop(this.value)"></select>
+    <button class="shop-rename" onclick="renameActiveShop()">Rename</button>
+  </div>
+
   <div class="summary">
     <div class="scard">
       <div class="lbl">CUST (LENA)</div>
@@ -321,9 +381,18 @@
 
   <div class="list" id="list"></div>
 
-  <div class="paste-bar">
-    <div>Manual import: paste a <code>@@SYNC:...@@</code> packet or JSON backup</div>
-    <button onclick="manualPaste()">Paste Sync Packet</button>
+  <div class="backup-box">
+    <div class="backup-head">
+      <span class="backup-title">BACKUP &amp; NIGHTLY AUTO-SAVE</span>
+      <span class="backup-meta" id="bk-status">Auto 9 PM</span>
+    </div>
+    <div class="backup-grid">
+      <button class="bk-btn bk-primary" onclick="downloadBackupJSON(false)">Download Backup</button>
+      <button class="bk-btn" onclick="exportCSV()">Export Excel (CSV)</button>
+      <button class="bk-btn" onclick="document.getElementById('fileInput').click()">Restore File</button>
+      <button class="bk-btn" onclick="manualPaste()">Paste Packet</button>
+    </div>
+    <input type="file" id="fileInput" accept=".json,application/json" style="display:none" onchange="handleRestoreFile(event)">
   </div>
 </div>
 
@@ -332,12 +401,242 @@
 <script>
 const BLE_SERVICE = 0xFFE0;
 const BLE_CHAR    = 0xFFE1;
+const STORE_KEY   = "sethman_shops_v1";
 
 let activeTab = "OUT";
 let openParty = null;
 let rxBuffer = "";
 let wifiTimer = null;
-let ledger = JSON.parse(localStorage.getItem("khata_mobile_v2") || '{"rev":0,"OUT":{},"SUPP":{}}');
+
+function loadStore() {
+  const raw = localStorage.getItem(STORE_KEY);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.shops && Object.keys(parsed.shops).length) {
+        return parsed;
+      }
+    } catch (e) {}
+  }
+
+  // Seamless one-time migration from single-shop storage
+  const legacyRaw = localStorage.getItem("khata_mobile_v2");
+  if (legacyRaw) {
+    try {
+      const leg = JSON.parse(legacyRaw);
+      const id = leg.id || localStorage.getItem("khata_paired_id") || "DEFAULT";
+      const migrated = {
+        activeId: id,
+        shops: {
+          [id]: {
+            label: id === "DEFAULT" ? "Shop #1" : `Shop #${id}`,
+            ledger: Object.assign({ id, rev: 0, OUT: {}, SUPP: {} }, leg)
+          }
+        }
+      };
+      localStorage.setItem(STORE_KEY, JSON.stringify(migrated));
+      return migrated;
+    } catch (e) {}
+  }
+
+  return {
+    activeId: "DEFAULT",
+    shops: {
+      DEFAULT: {
+        label: "Shop #1",
+        ledger: { app: "SETHMAN_KHATA", id: "DEFAULT", rev: 0, OUT: {}, SUPP: {} }
+      }
+    }
+  };
+}
+
+let store = loadStore();
+
+function persistStore() {
+  localStorage.setItem(STORE_KEY, JSON.stringify(store));
+}
+
+function getActiveShop() {
+  if (!store.shops[store.activeId]) {
+    const firstKey = Object.keys(store.shops)[0];
+    store.activeId = firstKey;
+  }
+  return store.shops[store.activeId];
+}
+
+function getActiveLedger() {
+  return getActiveShop().ledger;
+}
+
+function switchShop(shopId) {
+  if (!store.shops[shopId]) return;
+  store.activeId = shopId;
+  openParty = null;
+  persistStore();
+  const leg = getActiveLedger();
+  document.getElementById("status").textContent = `Box #${shopId} • Rev #${leg.rev || 0}`;
+  render();
+}
+
+function renameActiveShop() {
+  const shop = getActiveShop();
+  const next = prompt(`Enter shop name for Box #${store.activeId}:`, shop.label);
+  if (!next || !next.trim()) return;
+  shop.label = next.trim();
+  persistStore();
+  renderShopSelect();
+}
+
+function renderShopSelect() {
+  const sel = document.getElementById("shopSelect");
+  const ids = Object.keys(store.shops);
+  sel.innerHTML = ids.map(id => {
+    const s = store.shops[id];
+    const tag = id === "DEFAULT" ? "" : ` (Box #${id})`;
+    const selected = id === store.activeId ? "selected" : "";
+    return `<option value="${id}" ${selected}>${s.label}${tag}</option>`;
+  }).join("");
+}
+
+function getTodayKey() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function hasAnyRecords() {
+  return Object.values(store.shops).some(s => {
+    const l = s.ledger || {};
+    return Object.keys(l.OUT || {}).length > 0 || Object.keys(l.SUPP || {}).length > 0;
+  });
+}
+
+function triggerFileDownload(content, filename, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function downloadBackupJSON(isAuto = false) {
+  if (!hasAnyRecords()) {
+    if (!isAuto) alert("No customer or supplier records to backup yet.");
+    return;
+  }
+  const today = getTodayKey();
+  const payload = {
+    app: "SETHMAN_MULTI_BACKUP",
+    exported_at: new Date().toISOString(),
+    activeId: store.activeId,
+    shops: store.shops
+  };
+  triggerFileDownload(
+    JSON.stringify(payload, null, 2),
+    `sethman_backup_${today}.json`,
+    "application/json"
+  );
+  if (isAuto) {
+    localStorage.setItem("khata_last_auto_file", today);
+  }
+  updateBackupLabel();
+}
+
+function exportCSV() {
+  const shop = getActiveShop();
+  const ledger = shop.ledger;
+  if (!Object.keys(ledger.OUT || {}).length && !Object.keys(ledger.SUPP || {}).length) {
+    alert("No records in this shop to export yet.");
+    return;
+  }
+  const rows = ["Shop,Category,Name,Balance,Date,Type,Amount"];
+  [["OUT", "CUSTOMER"], ["SUPP", "SUPPLIER"]].forEach(([key, label]) => {
+    Object.entries(ledger[key] || {}).forEach(([name, info]) => {
+      const txns = info.txns || [];
+      if (!txns.length) {
+        rows.push(`"${shop.label}",${label},"${name}",${info.bal || 0},,,`);
+      } else {
+        txns.forEach(t => {
+          rows.push(`"${shop.label}",${label},"${name}",${info.bal || 0},"${t.d || ""}","${t.t}",${t.a}`);
+        });
+      }
+    });
+  });
+  const slug = shop.label.replace(/[^a-zA-Z0-9]+/g, "_").toLowerCase();
+  triggerFileDownload(
+    rows.join("\n"),
+    `sethman_${slug}_${getTodayKey()}.csv`,
+    "text/csv;charset=utf-8;"
+  );
+}
+
+function handleRestoreFile(ev) {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      if (parsed && parsed.app === "SETHMAN_MULTI_BACKUP" && parsed.shops) {
+        store.shops = Object.assign({}, store.shops, parsed.shops);
+        if (parsed.activeId && store.shops[parsed.activeId]) {
+          store.activeId = parsed.activeId;
+        }
+        persistStore();
+        render();
+        alert("All shops restored successfully!");
+      } else if (parsed && (parsed.OUT || parsed.SUPP)) {
+        if (!parsed.app) parsed.app = "SETHMAN_KHATA";
+        saveLedger(parsed);
+        alert("Shop backup restored successfully!");
+      } else {
+        alert("Invalid SethMan backup file.");
+      }
+    } catch (err) {
+      alert("Could not read backup JSON file.");
+    }
+    ev.target.value = "";
+  };
+  reader.readAsText(file);
+}
+
+function runNightlyAutoBackup() {
+  if (!hasAnyRecords()) return;
+  const now = new Date();
+  const today = getTodayKey();
+
+  const vault = JSON.parse(localStorage.getItem("khata_nightly_vault") || "{}");
+  vault[today] = { savedAt: now.toISOString(), store };
+  const keys = Object.keys(vault).sort();
+  while (keys.length > 10) {
+    delete vault[keys.shift()];
+  }
+  localStorage.setItem("khata_nightly_vault", JSON.stringify(vault));
+
+  const lastFileDate = localStorage.getItem("khata_last_auto_file");
+  if (now.getHours() >= 21 && lastFileDate !== today) {
+    downloadBackupJSON(true);
+  }
+  updateBackupLabel();
+}
+
+function updateBackupLabel() {
+  const vault = JSON.parse(localStorage.getItem("khata_nightly_vault") || "{}");
+  const count = Object.keys(vault).length;
+  const lastFile = localStorage.getItem("khata_last_auto_file");
+  const el = document.getElementById("bk-status");
+  if (el) {
+    el.textContent = lastFile
+      ? `Saved ${lastFile} (${count}d vault)`
+      : `Auto 9 PM (${count}d vault)`;
+  }
+}
 
 function drawLogoPNG(size) {
   const c = document.createElement("canvas");
@@ -396,19 +695,31 @@ function initAppIcons() {
 
 function saveLedger(data) {
   const incomingId = data.id || "DEFAULT";
-  const pairedId = localStorage.getItem("khata_paired_id");
 
-  if (pairedId && pairedId !== incomingId) {
-    const ok = confirm(
-      `Warning: Your phone is linked to Box #${pairedId}, but this data is from Box #${incomingId}.\n\nReplace your records with Box #${incomingId}?`
-    );
-    if (!ok) return;
+  // Remove empty placeholder slot once a real Box ID arrives
+  if (
+    incomingId !== "DEFAULT" &&
+    store.shops.DEFAULT &&
+    !Object.keys(store.shops.DEFAULT.ledger.OUT || {}).length &&
+    !Object.keys(store.shops.DEFAULT.ledger.SUPP || {}).length
+  ) {
+    delete store.shops.DEFAULT;
   }
 
-  localStorage.setItem("khata_paired_id", incomingId);
-  ledger = data;
-  localStorage.setItem("khata_mobile_v2", JSON.stringify(ledger));
-  document.getElementById("status").textContent = `Synced • Rev #${ledger.rev || 0}`;
+  if (!store.shops[incomingId]) {
+    const nextNum = Object.keys(store.shops).length + 1;
+    store.shops[incomingId] = {
+      label: incomingId === "DEFAULT" ? "Shop #1" : `Shop #${nextNum}`,
+      ledger: data
+    };
+  } else {
+    store.shops[incomingId].ledger = data;
+  }
+
+  store.activeId = incomingId;
+  persistStore();
+  document.getElementById("status").textContent = `Box #${incomingId} • Rev #${data.rev || 0}`;
+  runNightlyAutoBackup();
   render();
 }
 
@@ -444,10 +755,13 @@ function startWifiSync() {
     try {
       const res = await fetch(url);
       const data = await res.json();
-      if (data.app === "SETHMAN_KHATA" && data.rev !== ledger.rev) {
+      const targetId = data.id || "DEFAULT";
+      const currentSlot = store.shops[targetId];
+      if (data.app === "SETHMAN_KHATA" && (!currentSlot || data.rev !== currentSlot.ledger.rev)) {
         saveLedger(data);
       }
-      document.getElementById("status").textContent = `Live Wi-Fi • Rev #${ledger.rev || 0}`;
+      const leg = getActiveLedger();
+      document.getElementById("status").textContent = `Live Wi-Fi • Rev #${leg.rev || 0}`;
     } catch (e) {
       document.getElementById("status").textContent = "Waiting for laptop bridge...";
     }
@@ -492,6 +806,8 @@ function manualPaste() {
 }
 
 function shareWhatsAppText(name) {
+  const shop = getActiveShop();
+  const ledger = shop.ledger;
   const info = (ledger[activeTab] || {})[name];
   if (!info) return;
   const label = activeTab === "OUT" ? "Customer Statement (Lena)" : "Supplier Statement (Dena)";
@@ -500,7 +816,7 @@ function shareWhatsAppText(name) {
   ).join("\n");
 
   const msg =
-`*SETHMAN — ${label}*
+`*${shop.label.toUpperCase()} — ${label}*
 *Name:* ${name}
 *Total Balance:* Rs.${info.bal}
 
@@ -511,6 +827,8 @@ ${lines || "No entries"}`;
 }
 
 async function shareSlipImage(name) {
+  const shop = getActiveShop();
+  const ledger = shop.ledger;
   const info = (ledger[activeTab] || {})[name];
   if (!info) return;
   const txns = (info.txns || []).slice(-12);
@@ -525,7 +843,7 @@ async function shareSlipImage(name) {
   ctx.fillRect(0, 0, canvas.width, 110);
   ctx.fillStyle = "#ffffff";
   ctx.font = "bold 32px sans-serif";
-  ctx.fillText("SETHMAN — PARCHI", 36, 52);
+  ctx.fillText(`SETHMAN (${shop.label.toUpperCase()})`, 36, 52);
   ctx.font = "22px sans-serif";
   ctx.fillStyle = "#94a3b8";
   ctx.fillText(activeTab === "OUT" ? "CUSTOMER STATEMENT" : "SUPPLIER STATEMENT", 36, 88);
@@ -563,6 +881,9 @@ async function shareSlipImage(name) {
 }
 
 function render() {
+  renderShopSelect();
+  const ledger = getActiveLedger();
+
   const outTot = Object.values(ledger.OUT || {}).reduce((s, p) => s + Math.max(0, p.bal || 0), 0);
   const suppTot = Object.values(ledger.SUPP || {}).reduce((s, p) => s + Math.max(0, p.bal || 0), 0);
   document.getElementById("tot-out").textContent = "Rs." + outTot;
@@ -615,10 +936,13 @@ function render() {
   }).join("");
 }
 
-if (ledger.rev) {
-  document.getElementById("status").textContent = `Offline Cache • Rev #${ledger.rev}`;
+const initLeg = getActiveLedger();
+if (initLeg.rev) {
+  document.getElementById("status").textContent = `Offline Cache • Rev #${initLeg.rev}`;
 }
 initAppIcons();
+runNightlyAutoBackup();
+setInterval(runNightlyAutoBackup, 300000);
 render();
 </script>
 </body>
